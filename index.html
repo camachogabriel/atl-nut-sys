@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AthleteTrainLab · Plan de nutrición para tu ride</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --border:#30363d; --acc:#2dd4bf; --acc2:#0ea5e9; --txt:#e6edf3; --dim:#8b949e; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background: radial-gradient(1200px 600px at 70% -10%, #12303a 0%, var(--bg) 55%);
+    color: var(--txt); font-family:-apple-system,"Segoe UI",Roboto,sans-serif; min-height:100vh;
+    display:flex; align-items:center; justify-content:center; padding:20px; }
+  .app { width:100%; max-width:560px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:34px 30px; animation:in .35s ease; }
+  @keyframes in { from{opacity:0;transform:translateY(14px);} to{opacity:1;transform:none;} }
+  .logo { text-align:center; margin-bottom:18px; }
+  .logo .a{color:#e0457b;} .logo .t{color:#e6edf3;} .logo .l{color:#7c6cf5;}
+  .logo-atl { font-weight:800; font-size:30px; letter-spacing:2px; }
+  .logo-sub { font-size:10px; letter-spacing:4px; color:var(--dim); margin-top:2px; }
+  .fase { color:var(--acc); font-size:12px; letter-spacing:2px; text-transform:uppercase; margin-bottom:12px; }
+  h1 { font-size:24px; line-height:1.3; margin-bottom:10px; }
+  h2 { font-size:20px; line-height:1.35; margin-bottom:18px; font-weight:600; }
+  p.sub { color:var(--dim); font-size:15px; line-height:1.55; margin-bottom:22px; }
+  input[type=text], input[type=email], input[type=number] { width:100%; background:#1c2129; border:1px solid var(--border);
+    color:var(--txt); padding:14px 16px; border-radius:10px; font-size:16px; margin-bottom:14px; }
+  .row { display:flex; gap:12px; }
+  .row > * { flex:1; min-width:0; }
+  @media (max-width:480px){ .row { flex-direction:column; } }
+  .opts { display:flex; flex-direction:column; gap:10px; }
+  .opt { text-align:left; background:#1c2129; border:1px solid var(--border); color:var(--txt);
+    padding:15px 18px; border-radius:10px; font-size:15.5px; cursor:pointer; transition:all .15s; }
+  .opt:hover { border-color:var(--acc); background:#20303280; transform:translateX(3px); }
+  .opt small { display:block; color:var(--dim); font-size:12.5px; margin-top:3px; }
+  .btn { display:inline-block; background:linear-gradient(90deg,var(--acc2),var(--acc)); color:#04252b;
+    font-weight:700; border:none; padding:15px 30px; border-radius:10px; font-size:16px; cursor:pointer; width:100%; }
+  .btn:disabled { opacity:.4; }
+  .disclaimer { color:var(--dim); font-size:12px; margin-top:14px; line-height:1.5; }
+  .link { background:none; border:none; color:var(--acc); cursor:pointer; font-size:14px; margin-top:12px; text-decoration:underline; }
+  .prog { height:4px; background:var(--border); border-radius:2px; margin-bottom:24px; overflow:hidden; }
+  .prog-fill { height:100%; width:0; background:linear-gradient(90deg,var(--acc2),var(--acc)); transition:width .4s ease; }
+  .big { background:#10231f; border:1px solid #1f4a41; border-radius:12px; padding:16px 18px; margin:10px 0; }
+  .big .n { font-size:26px; font-weight:800; color:var(--acc); }
+  .big .u { font-size:14px; color:var(--dim); }
+  .big .l { font-weight:700; margin-bottom:4px; }
+  .big .por { color:var(--dim); font-size:13px; margin-top:8px; line-height:1.5; }
+  .tl { border-left:2px solid var(--border); margin:8px 0 8px 6px; padding-left:16px; }
+  .tl div { margin:8px 0; font-size:14px; }
+  .tl b { color:var(--acc); }
+  .note { background:#241f10; border:1px solid #4a411f; border-radius:10px; padding:12px 14px; font-size:13.5px; color:#e7d9a8; margin:10px 0; }
+  .cta { display:block; text-align:center; text-decoration:none; font-weight:700; padding:13px; border-radius:10px; margin:8px 0; }
+  .cta.wa { background:#25d366; color:#04250f; } .cta.prod { background:#0d1117; color:#fff; border:1px solid var(--border); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="prog"><div class="prog-fill" id="pf"></div></div>
+  <div class="card" id="card"></div>
+</div>
+<script>
+const SB_URL="https://wmmfsblgrusvbaugcihp.supabase.co";
+const SB_KEY="sb_publishable_iC4xe9jDAnxnn5Dwj-XARw_3nvPFhGf";
+const WA="https://wa.me/50688445505";
+const ctx={}; let paso=0; const TOTAL=6;
+const $=h=>{document.getElementById("card").innerHTML=h;};
+const prog=n=>{document.getElementById("pf").style.width=(n/TOTAL*100)+"%";};
+
+function bienvenida(){
+  prog(0);
+  $(`<div class="logo"><div class="logo-atl"><span class="a">A</span><span class="t">T</span><span class="l">L</span></div><div class="logo-sub">PERFORMANCE TRAINING</div></div>
+    <h1 style="text-align:center">Tu plan de nutrición<br>para el ride</h1>
+    <p class="sub" style="text-align:center">En 1 minuto calculamos cuántos carbohidratos, líquido y sodio necesitás según tu salida — con la explicación de cada número, para que sepas por qué.</p>
+    <input type="text" id="nombre" placeholder="Tu nombre">
+    <input type="email" id="email" placeholder="tu@correo.com">
+    <button class="btn" onclick="guardarNombre()">Empezar</button>
+    <p class="disclaimer">Usamos tu nombre para personalizar el reporte y tu correo para enviártelo. Es una guía educativa basada en estándares deportivos, no reemplaza asesoría profesional individual.</p>`);
+}
+function guardarNombre(){
+  const n=(document.getElementById("nombre").value||"").trim();
+  const e=(document.getElementById("email").value||"").trim();
+  if(!/.+@.+\..+/.test(e)){ document.getElementById("email").style.borderColor="#f87171"; return; }
+  ctx.nombre=n.slice(0,60)||null; ctx.email=e;
+  pasoDuracion();
+}
+function saludo(){ return ctx.nombre? "Hola "+ctx.nombre.split(" ")[0]+", " : ""; }
+
+function pasoDuracion(){
+  prog(1);
+  $(`<div class="fase">Paso 1 de 5</div>
+    <h2>${saludo()}¿cuántas horas durará el ride?</h2>
+    <p class="sub">Aproximado está bien. La duración es lo que más define cuántos carbohidratos vas a necesitar.</p>
+    <input type="number" id="dur" inputmode="decimal" min="0.25" step="0.25" placeholder="Ej: 4" value="${ctx.duracion_h||""}">
+    <button class="btn" onclick="setDur()">Continuar</button>`);
+}
+function setDur(){
+  const v=parseFloat(document.getElementById("dur").value);
+  if(!v||v<=0){ document.getElementById("dur").style.borderColor="#f87171"; return; }
+  ctx.duracion_h=Math.min(v,12); pasoClima();
+}
+
+function pasoClima(){
+  prog(2);
+  const o=(id,t,s)=>`<button class="opt" onclick="setClima('${id}')">${t}<small>${s}</small></button>`;
+  $(`<div class="fase">Paso 2 de 5</div>
+    <h2>${saludo()}¿qué clima esperás?</h2>
+    <p class="sub">El calor y la humedad suben la sudoración: necesitás más líquido y más sodio. Recordá que entre más tarde salgas, más calor.</p>
+    <div class="opts">
+      ${o("fresco","Fresco o nublado","Menos de 20°C, cómodo")}
+      ${o("templado","Templado","20–27°C, sol moderado")}
+      ${o("caluroso","Caluroso","Más de 28°C, sol fuerte")}
+      ${o("humedo","Caluroso y húmedo","Calor + humedad alta, sudás sin parar")}
+    </div>`);
+}
+function setClima(c){ ctx.clima=c; pasoAntro(); }
+
+function pasoAntro(){
+  prog(3);
+  $(`<div class="fase">Paso 3 de 5</div>
+    <h2>${saludo()}tu peso y estatura</h2>
+    <p class="sub">Nos ayuda a ajustar las cantidades a tu tamaño. Un IMC alto suele significar más masa que refrigerar y mayor riesgo de deshidratación en calor.</p>
+    <div class="row">
+      <input type="number" id="peso" inputmode="numeric" placeholder="Peso (kg)" value="${ctx.peso_kg||""}">
+      <input type="number" id="est" inputmode="numeric" placeholder="Estatura (cm)" value="${ctx.estatura_cm||""}">
+    </div>
+    <button class="btn" onclick="setAntro()">Continuar</button>
+    <button class="link" onclick="ctx.peso_kg=null;ctx.estatura_cm=null;ctx.imc=null;pasoSudor()">Prefiero omitirlo</button>`);
+}
+function setAntro(){
+  const p=parseFloat(document.getElementById("peso").value), e=parseFloat(document.getElementById("est").value);
+  if(p) ctx.peso_kg=p; if(e) ctx.estatura_cm=e;
+  if(p&&e){ const m=e/100; ctx.imc=Math.round(p/(m*m)*10)/10; }
+  pasoSudor();
+}
+
+function pasoSudor(){
+  prog(4);
+  const o=(id,t,s)=>`<button class="opt" onclick="setSudor('${id}')">${t}<small>${s}</small></button>`;
+  $(`<div class="fase">Paso 4 de 5</div>
+    <h2>${saludo()}¿cuánto sudás?</h2>
+    <p class="sub">Define cuánto sodio reponer. Si terminás con marcas blancas de sal en la ropa o la piel, sos de alta sudoración salada.</p>
+    <div class="opts">
+      ${o("poco","Poco","Termino bastante seco")}
+      ${o("normal","Normal","Lo típico para el esfuerzo")}
+      ${o("mucho","Mucho / salado","Empapado, con sal en piel o ropa")}
+    </div>`);
+}
+function setSudor(s){ ctx.sudoracion=s; pasoResultado(); }
+
+function calcular(){
+  const t=ctx.duracion_h;
+  let carbos;
+  if(t<1) carbos={gh:"0",target:0};
+  else if(t<2) carbos={gh:"30–60",target:45};
+  else if(t<3) carbos={gh:"60–90",target:75};
+  else carbos={gh:"90–120",target:90};
+  const base={fresco:500,templado:650,caluroso:750,humedo:800}[ctx.clima]||650;
+  let liq=base;
+  if(ctx.sudoracion==="mucho") liq+=150; else if(ctx.sudoracion==="poco") liq-=100;
+  if(ctx.imc>=27) liq+=100;
+  liq=Math.max(400,Math.min(1000,Math.round(liq/50)*50));
+  let sodio={poco:300,normal:500,mucho:800}[ctx.sudoracion]||500;
+  if(ctx.clima==="caluroso") sodio+=150; else if(ctx.clima==="humedo") sodio+=250;
+  sodio=Math.max(200,Math.min(1500,Math.round(sodio/50)*50));
+  return {carbos,liq,sodio,t};
+}
+
+function pasoResultado(){
+  prog(6);
+  const r=calcular(); const t=r.t; const horas=Math.max(1,Math.ceil(t));
+  ctx.recomendacion={carbos_gh:r.carbos.gh,liquido_mlh:r.liq,sodio_mgh:r.sodio,duracion_h:t};
+  guardar();
+  // bloques
+  const carbBlock = t<1
+    ? `<div class="big"><div class="l">Carbohidratos</div><div class="n">0 <span class="u">g/h</span></div>
+        <div class="por">En rides de menos de una hora tus reservas de glucógeno alcanzan de sobra. No necesitás geles ni bebida con azúcar: con agua estás bien.</div></div>`
+    : `<div class="big"><div class="l">Carbohidratos</div><div class="n">${r.carbos.gh} <span class="u">g/hora</span></div>
+        <div class="por">Punto de partida: <b>~${r.carbos.target} g/h</b> (${Math.round(r.carbos.target*t)} g en total). Tu cuerpo solo almacena ~90 min de glucógeno a ritmo fuerte; ir reponiendo evita que "se apague el motor".${t>=2.5?" Para estas duraciones usá mezcla glucosa:fructosa (geles/bebida diseñados así) para absorber más sin molestia estomacal.":""}</div></div>`;
+  const liqBlock = `<div class="big"><div class="l">Líquido</div><div class="n">${r.liq} <span class="u">ml/hora</span></div>
+    <div class="por">~${(r.liq*t/1000).toFixed(1)} L en total. Ajustado a clima <b>${nombreClima(ctx.clima)}</b>${ctx.sudoracion==="mucho"?" y alta sudoración":ctx.sudoracion==="poco"?" y baja sudoración":""}. Perder solo un 2% de tu peso en líquido baja tu potencia hasta un 5%. Bebé a sorbos seguidos, no esperés a tener sed.</div></div>`;
+  const sodBlock = `<div class="big"><div class="l">Sodio (electrolitos)</div><div class="n">${r.sodio} <span class="u">mg/hora</span></div>
+    <div class="por">No es solo agua: el sodio ayuda a que tu cuerpo <b>absorba y retenga</b> ese líquido, y sostiene el plasma para que el pulso no se dispare. ${t<1?"En menos de una hora no es crítico, pero en calor no está de más.":"Repartilo en tu bebida o con pastillas de electrolitos."}</div></div>`;
+  const imcNota = ctx.imc>=27
+    ? `<div class="note">Tu IMC estimado es <b>${ctx.imc}</b>. Con más masa corporal generás y retenés más calor, así que en clima caluroso el riesgo de deshidratación es mayor: priorizá el líquido y no te saltés el sodio.</div>`
+    : (ctx.imc && ctx.imc<18.5 ? `<div class="note">Tu IMC estimado es <b>${ctx.imc}</b> (bajo). Asegurá suficiente energía disponible antes y durante para sostener el rendimiento.</div>` : "");
+  // timeline
+  let tl="";
+  if(t<1){ tl=`<div class="tl"><div><b>Antes:</b> salí bien hidratado. Durante: <b>agua</b> a sorbos. No necesitás carbos.</div></div>`; }
+  else {
+    let rows=`<div><b>Antes del ride:</b> llegá hidratado y con una comida rica en carbohidratos 1–3 h antes.</div>`;
+    for(let h=1;h<=horas;h++){
+      const cg=Math.round(r.carbos.target);
+      rows+=`<div><b>Hora ${h}:</b> ~${cg} g carbos · ~${r.liq} ml líquido · ~${r.sodio} mg sodio</div>`;
+    }
+    rows+=`<div><b>Al terminar:</b> reponé con carbohidratos + proteína y sigue hidratando con algo de sodio.</div>`;
+    tl=`<div class="tl">${rows}</div>`;
+  }
+  $(`<div class="fase">Tu plan · ${t} h · ${nombreClima(ctx.clima)}</div>
+    <h2>${saludo()}esto es lo que tu cuerpo va a pedirte</h2>
+    ${carbBlock}${liqBlock}${sodBlock}${imcNota}
+    <h3 style="font-size:15px;margin:20px 0 6px">Estrategia hora por hora</h3>
+    ${tl}
+    <div class="note">Son cantidades de referencia según el estándar deportivo. Empezá por aquí y ajustá a tu tolerancia (sobre todo los carbos: se entrena el estómago de a poco).</div>
+    <h3 style="font-size:15px;margin:22px 0 8px">Damos un paso más contigo</h3>
+    <p class="sub" style="margin-bottom:12px">¿Querés un plan de nutrición e hidratación a tu medida, o los productos para ejecutarlo bien?</p>
+    <a class="cta prod" href="${WA}?text=${encodeURIComponent('Hola, quiero productos para nutrición e hidratación en mis rides.')}" target="_blank" rel="noopener">Ver productos recomendados</a>
+    <a class="cta wa" href="${WA}?text=${encodeURIComponent('Hola, me gustaría asesoría de nutrición para mis salidas.')}" target="_blank" rel="noopener">Asesoría personalizada por WhatsApp</a>
+    <p class="disclaimer">Te enviaremos también este plan a ${ctx.email}. Guía educativa basada en estándares deportivos; ante condiciones médicas, consultá a un profesional.</p>`);
+}
+function nombreClima(c){ return {fresco:"fresco",templado:"templado",caluroso:"caluroso",humedo:"caluroso y húmedo"}[c]||c; }
+
+function guardar(){
+  try{
+    fetch(SB_URL+"/rest/v1/nutricion_reportes",{method:"POST",
+      headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,Prefer:"return=minimal"},
+      body:JSON.stringify({nombre:ctx.nombre||null,email:ctx.email||null,duracion_h:ctx.duracion_h||null,
+        clima:ctx.clima||null,sudoracion:ctx.sudoracion||null,peso_kg:ctx.peso_kg||null,estatura_cm:ctx.estatura_cm||null,
+        imc:ctx.imc||null,recomendacion:ctx.recomendacion||null,user_agent:navigator.userAgent})
+    }).catch(()=>{});
+  }catch(e){}
+}
+bienvenida();
+</script>
+</body>
+</html>
