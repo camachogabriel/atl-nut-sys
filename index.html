@@ -60,7 +60,7 @@
 const SB_URL="https://wmmfsblgrusvbaugcihp.supabase.co";
 const SB_KEY="sb_publishable_iC4xe9jDAnxnn5Dwj-XARw_3nvPFhGf";
 const WA="https://wa.me/50688445505";
-const ctx={}; let paso=0; const TOTAL=6;
+const ctx={}; let paso=0; const TOTAL=6;  // 5 pasos de input + resultado
 const $=h=>{document.getElementById("card").innerHTML=h;};
 const prog=n=>{document.getElementById("pf").style.width=(n/TOTAL*100)+"%";};
 
@@ -94,13 +94,27 @@ function pasoDuracion(){
 function setDur(){
   const v=parseFloat(document.getElementById("dur").value);
   if(!v||v<=0){ document.getElementById("dur").style.borderColor="#f87171"; return; }
-  ctx.duracion_h=Math.min(v,12); pasoClima();
+  ctx.duracion_h=Math.min(v,12); pasoIntensidad();
 }
 
-function pasoClima(){
+function pasoIntensidad(){
   prog(2);
-  const o=(id,t,s)=>`<button class="opt" onclick="setClima('${id}')">${t}<small>${s}</small></button>`;
+  const o=(id,t,s)=>`<button class="opt" onclick="setInten('${id}')">${t}<small>${s}</small></button>`;
   $(`<div class="fase">Paso 2 de 5</div>
+    <h2>${saludo()}¿a qué intensidad vas a ir?</h2>
+    <p class="sub">Clave: a ritmo suave tu cuerpo quema sobre todo grasa y necesita menos carbohidrato; cuanto más fuerte el esfuerzo, más azúcar por hora. Un fondo tranquilo no pide lo mismo que una competencia.</p>
+    <div class="opts">
+      ${o("suave","Suave","Zona 2, podés conversar sin ahogarte")}
+      ${o("moderado","Moderado","Ritmo firme, algo exigente pero sostenible")}
+      ${o("fuerte","Fuerte / competitivo","Grupeta rápida, intervalos o carrera")}
+    </div>`);
+}
+function setInten(i){ ctx.intensidad=i; pasoClima(); }
+
+function pasoClima(){
+  prog(3);
+  const o=(id,t,s)=>`<button class="opt" onclick="setClima('${id}')">${t}<small>${s}</small></button>`;
+  $(`<div class="fase">Paso 3 de 5</div>
     <h2>${saludo()}¿qué clima esperás?</h2>
     <p class="sub">El calor y la humedad suben la sudoración: necesitás más líquido y más sodio. Recordá que entre más tarde salgas, más calor.</p>
     <div class="opts">
@@ -113,16 +127,25 @@ function pasoClima(){
 function setClima(c){ ctx.clima=c; pasoAntro(); }
 
 function pasoAntro(){
-  prog(3);
-  $(`<div class="fase">Paso 3 de 5</div>
+  prog(4);
+  const g=(id,t)=>`<button class="opt gsel" data-g="${id}" onclick="selG('${id}',this)" style="flex:1;text-align:center;transform:none">${t}</button>`;
+  $(`<div class="fase">Paso 4 de 5</div>
     <h2>${saludo()}tu peso y estatura</h2>
     <p class="sub">Nos ayuda a ajustar las cantidades a tu tamaño. Un IMC alto suele significar más masa que refrigerar y mayor riesgo de deshidratación en calor.</p>
     <div class="row">
       <input type="number" id="peso" inputmode="numeric" placeholder="Peso (kg)" value="${ctx.peso_kg||""}">
       <input type="number" id="est" inputmode="numeric" placeholder="Estatura (cm)" value="${ctx.estatura_cm||""}">
     </div>
+    <div class="fase" style="margin:2px 0 8px">Sexo (opcional)</div>
+    <div style="display:flex;gap:8px;margin-bottom:6px">${g("m","Hombre")}${g("f","Mujer")}</div>
     <button class="btn" onclick="setAntro()">Continuar</button>
-    <button class="link" onclick="ctx.peso_kg=null;ctx.estatura_cm=null;ctx.imc=null;pasoSudor()">Prefiero omitirlo</button>`);
+    <button class="link" onclick="ctx.peso_kg=null;ctx.estatura_cm=null;ctx.imc=null;pasoSudor()">Prefiero omitir peso/estatura</button>`);
+  if(ctx.sexo){ const b=document.querySelector('.gsel[data-g="'+ctx.sexo+'"]'); if(b) b.style.borderColor="var(--acc)"; }
+}
+function selG(id,el){
+  ctx.sexo=id;
+  document.querySelectorAll(".gsel").forEach(b=>b.style.borderColor="var(--border)");
+  el.style.borderColor="var(--acc)";
 }
 function setAntro(){
   const p=parseFloat(document.getElementById("peso").value), e=parseFloat(document.getElementById("est").value);
@@ -132,9 +155,9 @@ function setAntro(){
 }
 
 function pasoSudor(){
-  prog(4);
+  prog(5);
   const o=(id,t,s)=>`<button class="opt" onclick="setSudor('${id}')">${t}<small>${s}</small></button>`;
-  $(`<div class="fase">Paso 4 de 5</div>
+  $(`<div class="fase">Paso 5 de 5</div>
     <h2>${saludo()}¿cuánto sudás?</h2>
     <p class="sub">Define cuánto sodio reponer. Si terminás con marcas blancas de sal en la ropa o la piel, sos de alta sudoración salada.</p>
     <div class="opts">
@@ -147,14 +170,20 @@ function setSudor(s){ ctx.sudoracion=s; pasoResultado(); }
 
 function calcular(){
   const t=ctx.duracion_h;
+  // Carbohidratos: escalan por DURACIÓN e INTENSIDAD. A intensidad suave el
+  // cuerpo usa más grasa y necesita menos carbo; a intensidad fuerte, más.
   let carbos;
   if(t<1) carbos={gh:"0",target:0};
-  else if(t<2) carbos={gh:"30–60",target:45};
-  else if(t<3) carbos={gh:"60–90",target:75};
-  else carbos={gh:"90–120",target:90};
+  else {
+    const tabla={ suave:[30,45,55], moderado:[45,65,80], fuerte:[60,85,100] };
+    const i = t<2?0 : t<3?1 : 2;
+    const g = (tabla[ctx.intensidad]||tabla.moderado)[i];
+    carbos={ target:g, gh: Math.max(20,g-15)+"–"+(g+15) };
+  }
   const base={fresco:500,templado:650,caluroso:750,humedo:800}[ctx.clima]||650;
   let liq=base;
   if(ctx.sudoracion==="mucho") liq+=150; else if(ctx.sudoracion==="poco") liq-=100;
+  if(ctx.intensidad==="fuerte") liq+=50; else if(ctx.intensidad==="suave") liq-=50;
   if(ctx.imc>=27) liq+=100;
   liq=Math.max(400,Math.min(1000,Math.round(liq/50)*50));
   let sodio={poco:300,normal:500,mucho:800}[ctx.sudoracion]||500;
@@ -166,14 +195,14 @@ function calcular(){
 function pasoResultado(){
   prog(6);
   const r=calcular(); const t=r.t; const horas=Math.max(1,Math.ceil(t));
-  ctx.recomendacion={carbos_gh:r.carbos.gh,liquido_mlh:r.liq,sodio_mgh:r.sodio,duracion_h:t};
+  ctx.recomendacion={carbos_gh:r.carbos.gh,carbos_target:r.carbos.target,liquido_mlh:r.liq,sodio_mgh:r.sodio,duracion_h:t,intensidad:ctx.intensidad};
   guardar();
   // bloques
   const carbBlock = t<1
     ? `<div class="big"><div class="l">Carbohidratos</div><div class="n">0 <span class="u">g/h</span></div>
         <div class="por">En rides de menos de una hora tus reservas de glucógeno alcanzan de sobra. No necesitás geles ni bebida con azúcar: con agua estás bien.</div></div>`
     : `<div class="big"><div class="l">Carbohidratos</div><div class="n">${r.carbos.gh} <span class="u">g/hora</span></div>
-        <div class="por">Punto de partida: <b>~${r.carbos.target} g/h</b> (${Math.round(r.carbos.target*t)} g en total). Tu cuerpo solo almacena ~90 min de glucógeno a ritmo fuerte; ir reponiendo evita que "se apague el motor".${t>=2.5?" Para estas duraciones usá mezcla glucosa:fructosa (geles/bebida diseñados así) para absorber más sin molestia estomacal.":""}</div></div>`;
+        <div class="por">Punto de partida: <b>~${r.carbos.target} g/h</b> (${Math.round(r.carbos.target*t)} g en total), ajustado a tu duración e intensidad <b>${nombreInten(ctx.intensidad)}</b>. ${ctx.intensidad==="suave"?"A ritmo suave usás bastante grasa como combustible, por eso el número es más bajo que en una salida fuerte.":"A este esfuerzo tu cuerpo tira sobre todo de los carbohidratos, y solo almacenás ~90 min de glucógeno; reponer evita que “se apague el motor”."}${t>=2.5?" Para estas duraciones usá mezcla glucosa:fructosa (geles/bebida diseñados así) para absorber más sin molestia estomacal.":""}</div></div>`;
   const liqBlock = `<div class="big"><div class="l">Líquido</div><div class="n">${r.liq} <span class="u">ml/hora</span></div>
     <div class="por">~${(r.liq*t/1000).toFixed(1)} L en total. Ajustado a clima <b>${nombreClima(ctx.clima)}</b>${ctx.sudoracion==="mucho"?" y alta sudoración":ctx.sudoracion==="poco"?" y baja sudoración":""}. Perder solo un 2% de tu peso en líquido baja tu potencia hasta un 5%. Bebé a sorbos seguidos, no esperés a tener sed.</div></div>`;
   const sodBlock = `<div class="big"><div class="l">Sodio (electrolitos)</div><div class="n">${r.sodio} <span class="u">mg/hora</span></div>
@@ -181,6 +210,9 @@ function pasoResultado(){
   const imcNota = ctx.imc>=27
     ? `<div class="note">Tu IMC estimado es <b>${ctx.imc}</b>. Con más masa corporal generás y retenés más calor, así que en clima caluroso el riesgo de deshidratación es mayor: priorizá el líquido y no te saltés el sodio.</div>`
     : (ctx.imc && ctx.imc<18.5 ? `<div class="note">Tu IMC estimado es <b>${ctx.imc}</b> (bajo). Asegurá suficiente energía disponible antes y durante para sostener el rendimiento.</div>` : "");
+  const generoNota = ctx.sexo==="f"
+    ? `<div class="note">Como mujer, a intensidad suave tu cuerpo tiende a usar más grasa como combustible, así que en esos rides podés arreglártelas con algo menos de carbohidrato. Eso sí: para rendir y recuperar bien, lo más importante es asegurar suficiente energía en el día — comer muy poco de forma sostenida afecta el rendimiento, los huesos y el ciclo.</div>`
+    : "";
   // timeline
   let tl="";
   if(t<1){ tl=`<div class="tl"><div><b>Antes:</b> salí bien hidratado. Durante: <b>agua</b> a sorbos. No necesitás carbos.</div></div>`; }
@@ -193,26 +225,28 @@ function pasoResultado(){
     rows+=`<div><b>Al terminar:</b> reponé con carbohidratos + proteína y sigue hidratando con algo de sodio.</div>`;
     tl=`<div class="tl">${rows}</div>`;
   }
-  $(`<div class="fase">Tu plan · ${t} h · ${nombreClima(ctx.clima)}</div>
+  $(`<div class="fase">Tu plan · ${t} h · ${nombreInten(ctx.intensidad)} · ${nombreClima(ctx.clima)}</div>
     <h2>${saludo()}esto es lo que tu cuerpo va a pedirte</h2>
-    ${carbBlock}${liqBlock}${sodBlock}${imcNota}
+    ${carbBlock}${liqBlock}${sodBlock}${imcNota}${generoNota}
     <h3 style="font-size:15px;margin:20px 0 6px">Estrategia hora por hora</h3>
     ${tl}
     <div class="note">Son cantidades de referencia según el estándar deportivo. Empezá por aquí y ajustá a tu tolerancia (sobre todo los carbos: se entrena el estómago de a poco).</div>
-    <h3 style="font-size:15px;margin:22px 0 8px">Damos un paso más contigo</h3>
-    <p class="sub" style="margin-bottom:12px">¿Querés un plan de nutrición e hidratación a tu medida, o los productos para ejecutarlo bien?</p>
-    <a class="cta prod" href="${WA}?text=${encodeURIComponent('Hola, quiero productos para nutrición e hidratación en mis rides.')}" target="_blank" rel="noopener">Ver productos recomendados</a>
-    <a class="cta wa" href="${WA}?text=${encodeURIComponent('Hola, me gustaría asesoría de nutrición para mis salidas.')}" target="_blank" rel="noopener">Asesoría personalizada por WhatsApp</a>
-    <p class="disclaimer">Te enviaremos también este plan a ${ctx.email}. Guía educativa basada en estándares deportivos; ante condiciones médicas, consultá a un profesional.</p>`);
+    <h3 style="font-size:15px;margin:22px 0 8px">¿Querés llevarlo al siguiente nivel?</h3>
+    <p class="sub" style="margin-bottom:12px">No somos nutricionistas: somos entrenadores de ciclismo con experiencia en nutrición deportiva. No hacemos planes de nutrición clínicos, pero una buena estrategia de alimentación e hidratación en tus entrenos marca una diferencia enorme — y en eso sí te acompañamos, junto con tu entrenamiento. Para necesidades médicas o dietas específicas, lo mejor es un profesional de la nutrición.</p>
+    <a class="cta wa" href="${WA}?text=${encodeURIComponent('Hola, quiero mejorar mi estrategia de alimentación e hidratación y mi entrenamiento.')}" target="_blank" rel="noopener">Hablar con un entrenador por WhatsApp</a>
+    <a class="cta prod" href="${WA}?text=${encodeURIComponent('Hola, quiero los productos para nutrición e hidratación en mis rides.')}" target="_blank" rel="noopener">Ver productos recomendados</a>
+    <p class="disclaimer">Te enviaremos también este plan a ${ctx.email}. Guía educativa basada en estándares deportivos, no un consejo nutricional individualizado; ante condiciones médicas, consultá a un profesional.</p>`);
 }
 function nombreClima(c){ return {fresco:"fresco",templado:"templado",caluroso:"caluroso",humedo:"caluroso y húmedo"}[c]||c; }
+function nombreInten(i){ return {suave:"suave",moderado:"moderado",fuerte:"fuerte"}[i]||"moderado"; }
 
 function guardar(){
   try{
     fetch(SB_URL+"/rest/v1/nutricion_reportes",{method:"POST",
       headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,Prefer:"return=minimal"},
       body:JSON.stringify({nombre:ctx.nombre||null,email:ctx.email||null,duracion_h:ctx.duracion_h||null,
-        clima:ctx.clima||null,sudoracion:ctx.sudoracion||null,peso_kg:ctx.peso_kg||null,estatura_cm:ctx.estatura_cm||null,
+        intensidad:ctx.intensidad||null,clima:ctx.clima||null,sudoracion:ctx.sudoracion||null,sexo:ctx.sexo||null,
+        peso_kg:ctx.peso_kg||null,estatura_cm:ctx.estatura_cm||null,
         imc:ctx.imc||null,recomendacion:ctx.recomendacion||null,user_agent:navigator.userAgent})
     }).catch(()=>{});
   }catch(e){}
