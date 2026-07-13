@@ -60,7 +60,7 @@
 const SB_URL="https://wmmfsblgrusvbaugcihp.supabase.co";
 const SB_KEY="sb_publishable_iC4xe9jDAnxnn5Dwj-XARw_3nvPFhGf";
 const WA="https://wa.me/50688445505";
-const ctx={}; let paso=0; const TOTAL=6;  // 5 pasos de input + resultado
+const ctx={}; let paso=0; const TOTAL=6; let revisando=false;  // 5 pasos de input + resultado
 const $=h=>{document.getElementById("card").innerHTML=h;};
 const prog=n=>{document.getElementById("pf").style.width=(n/TOTAL*100)+"%";};
 
@@ -72,6 +72,7 @@ function bienvenida(){
     <input type="text" id="nombre" placeholder="Tu nombre">
     <input type="email" id="email" placeholder="tu@correo.com">
     <button class="btn" onclick="guardarNombre()">Empezar</button>
+    <button class="link" onclick="pasoCodigoPlan()">¿Tenés un plan guardado?</button>
     <p class="disclaimer">Usamos tu nombre para personalizar el reporte y tu correo para enviártelo. Es una guía educativa basada en estándares deportivos, no reemplaza asesoría profesional individual.</p>`);
 }
 function guardarNombre(){
@@ -164,7 +165,8 @@ function pasoSudor(){
       ${o("poco","Poco","Termino bastante seco")}
       ${o("normal","Normal","Lo típico para el esfuerzo")}
       ${o("mucho","Mucho / salado","Empapado, con sal en piel o ropa")}
-    </div>`);
+    </div>
+    <button class="link" onclick="pasoTestSudor()">¿No sabés cuánto sudás? Hacé el test de campo</button>`);
 }
 function setSudor(s){ ctx.sudoracion=s; pasoResultado(); }
 
@@ -225,22 +227,113 @@ function pasoResultado(){
     rows+=`<div><b>Al terminar:</b> reponé con carbohidratos + proteína y sigue hidratando con algo de sodio.</div>`;
     tl=`<div class="tl">${rows}</div>`;
   }
+  // Traducción práctica / qué llevar
+  const totalC = t<1?0:Math.round(r.carbos.target*t);
+  const geles = Math.max(1,Math.round(totalC/25));
+  const bidones = Math.max(1,Math.round(r.liq*t/600));
+  const tabs = Math.max(1,Math.round(r.sodio*t/300));
+  const practico = t<1
+    ? `<h3 style="font-size:15px;margin:20px 0 6px">Qué llevar</h3><div class="tl"><div>1 bidón de agua (~600 ml). No hace falta más.</div></div>`
+    : `<h3 style="font-size:15px;margin:20px 0 6px">Traducción práctica · qué llevar</h3>
+       <div class="tl">
+         <div>Por hora: ~<b>${Math.round(r.carbos.target)} g</b> de carbos ≈ ${gelesHora(r.carbos.target)}.</div>
+         <div>~<b>${geles}</b> geles o barritas para todo el ride (~25 g c/u) — o cambialos por comida real (banano ~25 g, dátiles, rice cakes).</div>
+         <div>~<b>${bidones}</b> bidones (~600 ml) de líquido.</div>
+         <div>~<b>${tabs}</b> pastillas de electrolitos (~300 mg sodio c/u) o bebida con sodio.</div>
+       </div>
+       <div class="note">Aproximado: ajustá a las etiquetas de tus productos (cada gel/bebida trae sus gramos y mg).</div>`;
+  const errores = `<h3 style="font-size:15px;margin:20px 0 6px">Errores más comunes</h3>
+    <div class="tl">
+      <div>Empezar a comer tarde: arrancá en los primeros 20–30 min, no cuando ya estás vacío.</div>
+      <div>Ir solo con agua en salidas largas: sin carbos ni sodio caen el rendimiento y la hidratación.</div>
+      <div>Esperar a tener sed: ya es tarde; bebé a sorbos regulares.</div>
+      <div>Probar productos nuevos el día del evento: ensayá todo antes en entrenos.</div>
+      <div>Sobre-hidratarse con pura agua: más no es mejor; el sodio ayuda a retenerla.</div>
+    </div>`;
+  const recetas = `<h3 style="font-size:15px;margin:20px 0 6px">Recetas caseras</h3>
+    <div class="tl">
+      <div><b>Bebida isotónica casera</b> (por litro): 1 L de agua + 30–60 g de azúcar + una pizca generosa de sal (~1 g) + jugo de medio limón.</div>
+      <div><b>Rice cakes</b>: arroz blanco bien cocido + un toque de miel o azúcar y una pizca de sal; prensalo, dejá enfriar y cortá en porciones. Carbos baratos y fáciles de digerir.</div>
+    </div>`;
+  const codigoBlock = `<h3 style="font-size:15px;margin:22px 0 6px">Guardá o compartí tu plan</h3>
+    <p class="sub" style="margin-bottom:8px">Copiá este código para reverlo cuando quieras o mandárselo a tu entrenador (se carga desde el inicio, en «¿Tenés un plan guardado?»).</p>
+    <input type="text" readonly value="${codificarPlan()}" onclick="this.select()" style="font-family:monospace;font-size:13px">`;
   $(`<div class="fase">Tu plan · ${t} h · ${nombreInten(ctx.intensidad)} · ${nombreClima(ctx.clima)}</div>
     <h2>${saludo()}esto es lo que tu cuerpo va a pedirte</h2>
     ${carbBlock}${liqBlock}${sodBlock}${imcNota}${generoNota}
     <h3 style="font-size:15px;margin:20px 0 6px">Estrategia hora por hora</h3>
     ${tl}
+    ${practico}${errores}${recetas}${codigoBlock}
     <div class="note">Son cantidades de referencia según el estándar deportivo. Empezá por aquí y ajustá a tu tolerancia (sobre todo los carbos: se entrena el estómago de a poco).</div>
     <h3 style="font-size:15px;margin:22px 0 8px">¿Querés llevarlo al siguiente nivel?</h3>
     <p class="sub" style="margin-bottom:12px">No somos nutricionistas: somos entrenadores de ciclismo con experiencia en nutrición deportiva. No hacemos planes de nutrición clínicos, pero una buena estrategia de alimentación e hidratación en tus entrenos marca una diferencia enorme — y en eso sí te acompañamos, junto con tu entrenamiento. Para necesidades médicas o dietas específicas, lo mejor es un profesional de la nutrición.</p>
     <a class="cta wa" href="${WA}?text=${encodeURIComponent('Hola, quiero mejorar mi estrategia de alimentación e hidratación y mi entrenamiento.')}" target="_blank" rel="noopener">Hablar con un entrenador por WhatsApp</a>
     <a class="cta prod" href="${WA}?text=${encodeURIComponent('Hola, quiero los productos para nutrición e hidratación en mis rides.')}" target="_blank" rel="noopener">Ver productos recomendados</a>
-    <p class="disclaimer">Te enviaremos también este plan a ${ctx.email}. Guía educativa basada en estándares deportivos, no un consejo nutricional individualizado; ante condiciones médicas, consultá a un profesional.</p>`);
+    <p class="disclaimer">${ctx.email?`Te enviaremos también este plan a ${ctx.email}. `:""}Guía educativa basada en estándares deportivos, no un consejo nutricional individualizado; ante condiciones médicas, consultá a un profesional.</p>`);
 }
 function nombreClima(c){ return {fresco:"fresco",templado:"templado",caluroso:"caluroso",humedo:"caluroso y húmedo"}[c]||c; }
 function nombreInten(i){ return {suave:"suave",moderado:"moderado",fuerte:"fuerte"}[i]||"moderado"; }
 
+function gelesHora(g){ if(g<=0) return "solo agua"; const n=Math.max(1,Math.round(g/25)); return "~"+n+" gel"+(n>1?"es":"")+" o su equivalente en comida"; }
+
+// ---------- código para guardar / compartir el plan ----------
+function codificarPlan(){
+  const p=[ctx.duracion_h,ctx.intensidad||"",ctx.clima||"",ctx.sudoracion||"",ctx.peso_kg||"",ctx.estatura_cm||"",ctx.sexo||""].join("|");
+  return "ATLNUT1-"+btoa(p).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function cargarPlan(code){
+  try{
+    const p=atob(code.replace(/^ATLNUT1-/,"").replace(/-/g,"+").replace(/_/g,"/")).split("|");
+    ctx.duracion_h=parseFloat(p[0]); ctx.intensidad=p[1]||null; ctx.clima=p[2]||null; ctx.sudoracion=p[3]||null;
+    if(p[4]) ctx.peso_kg=parseFloat(p[4]); if(p[5]) ctx.estatura_cm=parseFloat(p[5]); ctx.sexo=p[6]||null;
+    if(ctx.peso_kg&&ctx.estatura_cm){ const m=ctx.estatura_cm/100; ctx.imc=Math.round(ctx.peso_kg/(m*m)*10)/10; }
+    if(!ctx.duracion_h||!ctx.intensidad||!ctx.clima||!ctx.sudoracion) return false;
+    revisando=true; pasoResultado(); return true;
+  }catch(e){ return false; }
+}
+function pasoCodigoPlan(){
+  $(`<div class="fase">Plan guardado</div>
+    <h2>Pegá tu código de plan</h2>
+    <p class="sub">Recuperá un plan que guardaste o que te compartieron, para verlo sin volver a responder.</p>
+    <input type="text" id="cod" placeholder="ATLNUT1-...">
+    <button class="btn" onclick="verPlanCodigo()">Ver mi plan</button>
+    <button class="link" onclick="bienvenida()">Volver</button>
+    <p id="coderr" class="disclaimer" style="color:#f87171"></p>`);
+}
+function verPlanCodigo(){
+  const c=(document.getElementById("cod").value||"").trim();
+  if(!cargarPlan(c)) document.getElementById("coderr").textContent="Ese código no es válido. Revisá que esté completo.";
+}
+
+// ---------- test de sudoración de campo ----------
+function pasoTestSudor(){
+  $(`<div class="fase">Test de sudoración</div>
+    <h2>Medí cuánto sudás de verdad</h2>
+    <p class="sub">Una vez alcanza. En una salida a intensidad y clima parecidos:
+      <b>1)</b> pesate casi sin ropa justo antes.
+      <b>2)</b> rodá ~1 hora anotando cuánto líquido tomás.
+      <b>3)</b> secate el sudor y pesate igual al terminar.</p>
+    <div class="row"><input type="number" id="pa" inputmode="decimal" placeholder="Peso antes (kg)"><input type="number" id="pd" inputmode="decimal" placeholder="Peso después (kg)"></div>
+    <div class="row"><input type="number" id="liq" inputmode="numeric" placeholder="Líquido tomado (ml)"><input type="number" id="min" inputmode="numeric" placeholder="Minutos" value="60"></div>
+    <button class="btn" onclick="calcSudor()">Calcular mi tasa</button>
+    <button class="link" onclick="pasoSudor()">Volver</button>
+    <div id="sudout" style="margin-top:12px"></div>`);
+}
+function calcSudor(){
+  const pa=parseFloat(document.getElementById("pa").value), pd=parseFloat(document.getElementById("pd").value),
+    liq=parseFloat(document.getElementById("liq").value)||0, min=parseFloat(document.getElementById("min").value)||60;
+  if(!pa||!pd||pa<pd){ document.getElementById("sudout").innerHTML='<p class="disclaimer" style="color:#f87171">Revisá los pesos (antes debería ser mayor que después).</p>'; return; }
+  const tasa=Math.max(0,Math.round(((pa-pd)*1000+liq)/(min/60)/10)*10);
+  const nivel = tasa<700?"poco":(tasa<=1300?"normal":"mucho");
+  ctx.sudoracion=nivel; ctx.tasa_sudor=tasa;
+  const et = nivel==="poco"?"poca":(nivel==="normal"?"normal":"mucha");
+  document.getElementById("sudout").innerHTML=`<div class="big"><div class="l">Tu tasa de sudoración</div><div class="n">${tasa} <span class="u">ml/hora</span></div>
+    <div class="por">En nuestra escala eso es <b>${et} sudoración</b>. Es tu dato personal: guardalo, define cuánto líquido y sodio reponer. Recordá que sube con más calor e intensidad.</div></div>
+    <button class="btn" onclick="pasoResultado()">Usar este resultado y ver mi plan</button>`;
+}
+
 function guardar(){
+  if(revisando) return;   // en modo revisión no se vuelve a guardar
   try{
     fetch(SB_URL+"/rest/v1/nutricion_reportes",{method:"POST",
       headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,Prefer:"return=minimal"},
